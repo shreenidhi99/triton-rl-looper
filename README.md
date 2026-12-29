@@ -163,7 +163,9 @@ The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of 
 | **5. Correct** | Match PyTorch's numbers on new random inputs: at two small sizes, then in 7 timed rounds on about 16 million numbers | `wrong` | 0 |
 | **All passed** | | `correct` | **1** |
 
-Speed is measured for every correct kernel, but it doesn't change the reward. The categories don't either: they only show what to fix.
+**Why speed doesn't change the reward (yet).** It is measured for every correct kernel, but a fast kernel with wrong numbers is useless, and at the start only 15.6% were correct. So correctness comes first. Speed also gives a model more reasons to cheat, for example by remembering an earlier answer.
+
+**Why every failure earns the same 0.** A kernel that runs but gives wrong numbers may look better than one that crashes, but neither can be used. If it earned a small reward, the model could settle for kernels that only run, which is what Kevin's authors saw. The categories are there for me: they show what to fix.
 
 **What each category means, and where the 160 test answers ended up:**
 
