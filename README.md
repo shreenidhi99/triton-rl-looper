@@ -203,9 +203,7 @@ train_rl_async.Config(
 - **Moving the new weights** from the trainer to the sampler.
 - **Saving checkpoints,** which can be tested by name afterwards.
 
-**What I chose:** Qwen3.5-9B with LoRA rank 32, a learning rate of 4e-5, 8 problems per step and 40 steps.
-
-**What went wrong first:** in a two-step trial with harder problems, only 2 of 53 kernels were correct, so there was almost nothing to reward. I kept only the problems with one or two operators, and training worked.
+**What I chose:** Qwen3.5-9B with LoRA rank 32, a learning rate of 4e-5, 8 problems per step and 40 steps. The practice problems have one or two operators each.
 
 ## Run it
 
@@ -261,6 +259,7 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 **Improvements to the recipe**
 
 - **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
+- **Bring harder problems back step by step.** I practised only on problems with one or two operators, because in a short trial with harder ones only 2 of 53 kernels were correct. That may be part of why combining numbers didn't improve. It is probably not the main reason, though: 26 of the easy problems do combine numbers, and the model almost never got those right either. So worked examples should come first, and harder problems after that.
 - **Run kernels in a secure sandbox.** The kernel and the grader share a Python process, so a very clever kernel could interfere with the grader. The known tricks are blocked, but a separate sandbox would be safer.
 - **Test at full input size.** Because of GPU memory, the grader tests with up to about 16 million numbers. KernelBench uses up to 1.6 billion, about 6 GB for a single input, which is too much when several kernels are checked at once on a 24 GB GPU. A kernel that behaves differently on huge inputs could get past the grader.
 - **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
