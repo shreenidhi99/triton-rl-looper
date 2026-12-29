@@ -183,8 +183,6 @@ The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of 
 
 **I tested the grader before trusting it,** on 28 kernels where I already knew the right verdict: good ones, broken ones and cheats.
 
-**My first version was still too strict.** It failed any program that contained `torch.rand`, even in demo code that never runs. That hid 18 correct kernels and made the starting score look like 4.4% instead of 15.6%. I only found this by reading the answers. Now only PyTorch operations that really run on the test inputs count.
-
 **It is not perfect.** It blocks known tricks, but the kernel and the grader share a Python process, so it is not a secure sandbox. It also doesn't test at KernelBench's full input size, so a kernel that behaves differently on huge inputs could get past it. Run it only on a machine you can throw away, such as Colab.
 
 ## Training on Looper
