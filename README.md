@@ -144,11 +144,16 @@ These all treat **one number at a time**: load a number, calculate, store the re
 
 Combining numbers is harder because the kernel can't treat each number on its own. To add up a column, it has to work out which numbers belong together and collect them all.
 
-**Training could not fix this, and the training answers show why:**
+**Training did not fix this. There are two likely reasons:**
+
+1. **It almost never got one right, so there was nothing to reward.** In practice, Qwen got only 2% of these problems right from start to finish, even simple ones like `x - x.mean()`. RL can only build on answers that sometimes work. On the other practice problems, it went from 26% to 55%.
+2. **It saw few of them.** Only 26 of the 138 practice problems combine numbers. I left out 159 more because they have three or more operators, and harder problems were almost never solved in a short trial.
 
 ![Correct kernels during training, by kind of practice problem](images/training.png)
 
-Of the 138 practice problems, 26 combine numbers, and Qwen got only 2% of those right from start to finish. RL can only build on answers that sometimes work, so it had almost nothing to learn from there. On the other 112, it went from 26% to 55%. (All 4,656 finished training answers, in the order they were checked.)
+(All 4,656 finished training answers, in the order they were checked.)
+
+**How to improve it:** show the model worked examples first, so that it gets some of these right. Then bring the harder problems back step by step. See [Further work](#further-work).
 
 ## Reward function: how the grader works
 
@@ -259,7 +264,7 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 **Improvements to the recipe**
 
 - **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
-- **Bring harder problems back step by step.** I practised only on problems with one or two operators, because in a short trial with harder ones only 2 of 53 kernels were correct. That may be part of why combining numbers didn't improve. It is probably not the main reason, though: 26 of the easy problems do combine numbers, and the model almost never got those right either. So worked examples should come first, and harder problems after that.
+- **Teach it to combine numbers.** First show it worked examples of sums, averages and similar kernels, so that it starts getting some right. Then run RL again, and bring back the 159 harder problems that combine numbers step by step.
 - **Run kernels in a secure sandbox.** The kernel and the grader share a Python process, so a very clever kernel could interfere with the grader. The known tricks are blocked, but a separate sandbox would be safer.
 - **Test at full input size.** Because of GPU memory, the grader tests with up to about 16 million numbers. KernelBench uses up to 1.6 billion, about 6 GB for a single input, which is too much when several kernels are checked at once on a 24 GB GPU. A kernel that behaves differently on huge inputs could get past the grader.
 - **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
