@@ -168,7 +168,7 @@ The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of 
 | **5. Correct** | Match PyTorch's numbers on new random inputs: at two small sizes, then in 7 timed rounds on about 16 million numbers | `wrong` | 0 |
 | **All passed** | | `correct` | **1** |
 
-**Why speed doesn't change the reward (yet).** It is measured for every correct kernel, but a fast kernel with wrong numbers is useless, and at the start only 15.6% were correct. So correctness comes first. Speed also gives a model more reasons to cheat, for example by remembering an earlier answer.
+**Why speed doesn't change the reward.** It is measured for every correct kernel, but a fast kernel with wrong numbers is useless, and at the start only 15.6% were correct. So correctness comes first. Speed also gives a model more reasons to cheat, for example by remembering an earlier answer.
 
 **Why every failure earns the same 0.** A kernel that runs but gives wrong numbers may look better than one that crashes, but neither can be used. If it earned a small reward, the model could settle for kernels that only run, which is what Kevin's authors saw. The categories are there for me: they show what to fix.
 
@@ -263,10 +263,9 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 **Improvements to the recipe**
 
 - **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
-- **Teach it to combine numbers.** First show it worked examples of sums, averages and similar kernels, so that it starts getting some right. Then run RL again, and bring back the 159 harder problems that combine numbers step by step.
+- **Teach it to combine numbers.** Start with worked examples of kernels that combine numbers, such as sums and averages. Then add harder practice problems step by step. Once the model gets some of them right, there is a reward signal, and RL has something to learn from.
 - **Run kernels in a secure sandbox.** The kernel and the grader share a Python process, so a very clever kernel could interfere with the grader. The known tricks are blocked, but a separate sandbox would be safer.
 - **Test at full input size.** Because of GPU memory, the grader tests with up to about 16 million numbers. KernelBench uses up to 1.6 billion, about 6 GB for a single input, which is too much when several kernels are checked at once on a 24 GB GPU. A kernel that behaves differently on huge inputs could get past the grader.
-- **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
 - **Check more kernels at once,** so the trainer waits less.
 
 ## Credits
