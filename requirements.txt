@@ -1,0 +1,13 @@
+goaly-looper-cookbook==0.1.0b2
+goaly-looper==0.1.0b9
+torch
+triton
+transformers
+huggingface_hub
+pandas
+pyarrow
+tomli
+python-dotenv
+tqdm
+numpy
+matplotlib

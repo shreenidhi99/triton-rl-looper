@@ -1,0 +1,9 @@
+recipe/KernelBench/
+recipe/train.json
+# answers from new runs, saved in the top folder
+/*.jsonl
+*.parquet
+__pycache__/
+.env
+*.old
+.cache/

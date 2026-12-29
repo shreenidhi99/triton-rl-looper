@@ -1,0 +1,152 @@
+# Teaching Qwen to write GPU kernels, with RL on Looper
+
+## Abstract
+
+This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** Training took under two hours, and everything together, tests included, used about $13 of Looper credits. The gain is in reliability on simple functions. Problems that combine numbers, such as sums and averages, are still unsolved.
+
+![How the recipe works](images/how_it_works.png)
+
+## Existing work and this approach
+
+Training models to write GPU kernels is not a new idea. This is a small version that others can run on Looper.
+
+| Work | What they do | What I took from it |
+|---|---|---|
+| [KernelBench](https://arxiv.org/abs/2502.10517) | 250 test problems, with a prompt and a grader | The test problems and the prompt |
+| [KernelBook](https://huggingface.co/datasets/GPUMODE/KernelBook) | 18,162 PyTorch programs with Triton code | The practice problems. I don't use its Triton code |
+| [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | No part marks: they found that rewarding kernels that only compile backfires |
+| [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair. Mine is much smaller and skips the worked examples |
+| [Dr. Kernel](https://arxiv.org/abs/2602.05885) | RL for fast CUDA kernels, over several turns | Background on rewarding speed, which I only measure |
+| [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged | More varied test inputs, built into the reward |
+| [Looper cookbook](https://github.com/goalyinc/looper-cookbook) | Ready-made recipes and training loops | The training loop, and the structure of its Health RL recipe |
+
+### What is improved: the grading
+
+Training rewards whatever the grader lets through, so it has to be harder to fool than KernelBench's own tools:
+
+| Way to cheat | KernelBench's own tools | This recipe |
+|---|---|---|
+| **Return the input unchanged.** Test inputs are all between 0 and 1, where ReLU changes nothing | Would pass on ReLU, LeakyReLU, ELU and HardTanh (I tried it on smaller tensors) | Uses negative and larger numbers, so it fails |
+| **Let PyTorch do the work** | Searches the code for known names. It misses `x.clamp(min=0)` and `(x > 0) * x` | Watches PyTorch while the kernel runs, and stops it if it calculates anything |
+| **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
+| **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
+
+I also removed **227 practice programs that were too close to a test problem**, so the test stays a fair one.
+
+## Results
+
+20 simple problems from KernelBench Level 1, 8 tries each, scored by the checker in this repo:
+
+| | Before | After |
+|---|---|---|
+| **Correct kernels** | 25 of 160 (15.6%) | **74 of 160 (46.2%)** |
+| Problems solved at least once | 10 of 20 | 11 of 20 |
+| Correct and at least as fast as PyTorch | 4.4% | 9.4% |
+| Crashed or did not compile | 72 | 48 |
+| Ran out of room before finishing | 33 | 8 |
+
+![Correct kernels per test problem, before and after training](images/before_after.png)
+
+**What it learned:** to be reliable. It now nearly always solves functions like ReLU, Sigmoid and Swish, which treat each number on its own.
+
+**What it did not learn:** new kinds of problems. It still gets 0 of 8 on anything that combines numbers, such as sums, averages and softmax, and on GELU and SELU.
+
+![Correct kernels during training, by kind of practice problem](images/training.png)
+
+**The training answers show why.** Of the 138 practice problems, 26 combine numbers, and Qwen got only 2% of those right from start to finish. RL can only build on answers that sometimes work, so it had almost nothing to learn from there. On the other 112, it went from 26% to 55%. (All 4,656 finished training answers, in the order they were checked.)
+
+## How the grader works
+
+Each kernel runs in its own process on my GPU, and has to pass every step:
+
+| Step | What is checked | If it fails |
+|---|---|---|
+| 1. Read the code | It has a `ModelNew` class and a Triton kernel, and nothing risky such as `import os` | `rejected` |
+| 2. Run it | It compiles, and doesn't crash or hang | `error` |
+| 3. Watch PyTorch | PyTorch did none of the maths | `pytorch` |
+| 4. Compare the numbers | They match PyTorch's at two small sizes, on new random inputs | `wrong` |
+| 5. Time it | 7 rounds on about 16 million numbers, next to PyTorch. Each timed answer is compared too | `wrong` |
+
+**The reward is 1 for `correct` and 0 for everything else.** Speed is measured, not rewarded.
+
+**Step 3 uses a hook inside PyTorch** (`TorchDispatchMode`) that sees every operation as it happens. Making space for a tensor, copying it or viewing it differently is allowed. Anything that calculates on a tensor stops the kernel. Triton kernels don't go through this hook, so honest ones are not affected.
+
+**I tested the grader before trusting it,** on 28 kernels where I already knew the right verdict: good ones, broken ones and cheats.
+
+**My first version was still too strict.** It failed any program that contained `torch.rand`, even in demo code that never runs. That hid 18 correct kernels and made the starting score look like 4.4% instead of 15.6%. I only found this by reading the answers. Now only PyTorch operations that really run on the test inputs count.
+
+**It is not perfect.** It blocks known tricks, but the kernel and the grader share a Python process, so it is not a secure sandbox. It also doesn't test at KernelBench's full input size, so a kernel that behaves differently on huge inputs could get past it. Run it only on a machine you can throw away, such as Colab.
+
+## Training on Looper
+
+I didn't write a training loop. **Looper runs the GPUs, and its cookbook has a ready-made RL loop**, `train_rl_async.train`. I plugged in three things: the practice problems, the grader and a few settings.
+
+```python
+train_rl_async.Config(
+    group_size=8,             # 8 kernels per problem, compared with each other
+    loss=Dapo(),              # makes the better ones more likely
+    max_policy_lag=1,         # don't learn from answers that are too old
+    drop_tied_groups=True,    # skip a problem if all 8 got the same score
+    save_every=10,            # checkpoint every 10 steps
+)
+```
+
+**What Looper takes care of:**
+- **Writing and learning at the same time.** While the trainer updates Qwen, the sampler is already writing the next kernels.
+- **Policy lag.** Because of that, some answers come from a slightly older Qwen. Looper tracks how old each one is, and drops any that are too old. None had to be dropped in this run.
+- **Moving the new weights** from the trainer to the sampler.
+- **Saving checkpoints,** which can be tested by name afterwards.
+
+**What I chose:** Qwen3.5-9B with LoRA rank 32, a learning rate of 4e-5, 8 problems per step and 40 steps.
+
+**What went wrong first:** in a two-step trial with harder problems, only 2 of 53 kernels were correct, so there was almost nothing to reward. I kept only the problems with one or two operators, and training worked.
+
+## Run it
+
+You need a Looper API key and an NVIDIA GPU. The easiest way is [`triton_rl.ipynb`](triton_rl.ipynb) in Google Colab. Or, from this folder:
+
+```bash
+pip install -r requirements.txt
+git clone https://github.com/ScalingIntelligence/KernelBench recipe/KernelBench
+git -C recipe/KernelBench checkout 423217d9fda91e0c2d67e4a43bf62f96f6d104f1
+export LOOPER_API_KEY=...
+
+python recipe/test_checker.py                                   # should end with 28/28
+hf download GPUMODE/KernelBook dataset_permissive.parquet --repo-type dataset --local-dir .
+python recipe/build_train.py dataset_permissive.parquet --max-ops 2
+
+python recipe/triton_rl.py test --name before
+python recipe/triton_rl.py train --name run1                    # prints the checkpoint's name
+python recipe/triton_rl.py test --name after --checkpoint run1-xxxxxx
+
+python recipe/grade.py after_test.jsonl                         # KernelBench's own grader, needs a large GPU such as an A100
+```
+
+| File | What it does |
+|---|---|
+| `recipe/build_train.py` | Filters KernelBook into practice problems |
+| `recipe/kernel_tasks.py` | Loads the test problems and writes the prompt |
+| `recipe/kernel_worker.py` | The checker: runs one kernel in its own process |
+| `recipe/triton_rl.py` | Testing and training on Looper |
+| `recipe/grade.py` | Scores saved answers with KernelBench's own grader |
+| `recipe/recheck.py` | Marks saved answers again, without using Looper |
+| `recipe/test_checker.py` | 28 kernels with known verdicts |
+| `results/before_test.jsonl`, `after_test.jsonl` | All 160 test answers before and after, with the code and the verdict |
+| `results/` | The numbers behind the charts, and every training answer (`run1_train.jsonl.gz`) |
+
+## Limits and next step
+
+- It is **one run**, on 20 of the simpler problems out of KernelBench's 250.
+- The scores come from my checker. **KernelBench's own grader has not been run on them yet.**
+- Speed is measured but not rewarded. Most correct kernels run at about 0.8x PyTorch's speed.
+- The trainer was busy only about 14% of the time. It mostly waited for kernels to be written and checked.
+
+**Next:** show the model worked examples of sums and averages first, then train again, so that RL has something to build on.
+
+## Credits
+
+These papers use different models, problems and ways of counting, so their scores can't be compared directly with mine.
+
+I used Claude for coding help, and to find and understand the related papers. I ran the experiments and read samples of the model's answers.
+
+Code: MIT licence. KernelBench and KernelBook are downloaded, not copied, and keep their own licences.
