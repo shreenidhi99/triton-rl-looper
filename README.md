@@ -281,6 +281,6 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 
 These papers use different models, problems and ways of counting, so their scores can't be compared directly with mine.
 
-I designed and ran the experiments, including the design of the grader and the recipe, and read samples of the model's answers. I used Claude to help write the code, and to find and understand the related papers.
+I designed and ran the experiments, including the design of the grader and the recipe. I checked the results at each step, and read samples of the model's answers. I used Claude to help write the code, and to find and understand the related papers.
 
 Code: MIT licence. KernelBench and KernelBook are downloaded, not copied, and keep their own licences.
