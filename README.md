@@ -183,8 +183,6 @@ The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of 
 
 **I tested the grader before trusting it,** on 28 kernels where I already knew the right verdict: good ones, broken ones and cheats.
 
-**It is not perfect.** It blocks known tricks, but the kernel and the grader share a Python process, so it is not a secure sandbox. It also doesn't test at KernelBench's full input size, so a kernel that behaves differently on huge inputs could get past it. Run it only on a machine you can throw away, such as Colab.
-
 ## Training on Looper
 
 I didn't write a training loop. **Looper runs the GPUs, and its cookbook has a ready-made RL loop**, `train_rl_async.train`. I plugged in three things: the practice problems, the grader and a few settings.
@@ -211,7 +209,7 @@ train_rl_async.Config(
 
 ## Run it
 
-You need a Looper API key and an NVIDIA GPU. The easiest way is [`triton_rl.ipynb`](triton_rl.ipynb) in Google Colab. Or, from this folder:
+You need a Looper API key and an NVIDIA GPU. This runs code written by a model, so use a machine you can throw away, such as Colab. The easiest way is [`triton_rl.ipynb`](triton_rl.ipynb) in Google Colab. Or, from this folder:
 
 ```bash
 pip install -r requirements.txt
@@ -263,6 +261,7 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 **Improvements to the recipe**
 
 - **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
+- **Make the grader harder to get around.** The kernel and the grader share a Python process, so a secure sandbox would be safer. It should also test at KernelBench's full input size, because a kernel could behave differently on huge inputs.
 - **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
 - **Check more kernels at once,** so the trainer waits less.
 
