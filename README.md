@@ -261,7 +261,8 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 **Improvements to the recipe**
 
 - **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
-- **Make the grader harder to get around.** The kernel and the grader share a Python process, so a secure sandbox would be safer. It should also test at KernelBench's full input size, because a kernel could behave differently on huge inputs.
+- **Run kernels in a secure sandbox.** The kernel and the grader share a Python process, so a very clever kernel could interfere with the grader. The known tricks are blocked, but a separate sandbox would be safer.
+- **Test at full input size.** Because of GPU memory, the grader tests with up to about 16 million numbers. KernelBench uses up to 1.6 billion, about 6 GB for a single input, which is too much when several kernels are checked at once on a 24 GB GPU. A kernel that behaves differently on huge inputs could get past the grader.
 - **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
 - **Check more kernels at once,** so the trainer waits less.
 
