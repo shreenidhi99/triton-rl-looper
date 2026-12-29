@@ -1,4 +1,4 @@
-"""Draws the README's two charts from the CSV files in this folder."""
+"""Draws the README's three charts from the CSV files in this folder."""
 import csv, os
 import matplotlib
 matplotlib.use("Agg")
@@ -44,3 +44,19 @@ ax.grid(True, linestyle="--", alpha=.5)
 ax.legend(loc="upper left")
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "training.png"), dpi=150)
+
+# 3. the overall score, by both graders
+fig, ax = plt.subplots(figsize=(6.5, 4))
+graders, before, after = ["My grader\n(stricter)", "KernelBench's\nown grader"], [25, 27], [74, 79]
+for shift, values, color, label in ((-.2, before, "tab:gray", "Before training"), (.2, after, "tab:blue", "After training")):
+    bars = ax.bar([i + shift for i in range(2)], [100 * v / 160 for v in values], width=.38, color=color, label=label)
+    ax.bar_label(bars, labels=[f"{100 * v / 160:.1f}%" for v in values], padding=2)
+ax.set_xticks(range(2), graders)
+ax.set_ylim(0, 65)
+ax.set_ylabel("Correct kernels (%)")
+ax.set_title("The improvement shows on both graders")
+ax.grid(axis="y", linestyle="--", alpha=.5)
+ax.set_axisbelow(True)
+ax.legend(loc="upper left")
+fig.tight_layout()
+fig.savefig(os.path.join(OUT, "both_graders.png"), dpi=150)
