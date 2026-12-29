@@ -247,7 +247,6 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 
 - It is **one run**, on 20 of the simpler problems out of KernelBench's 250.
 - The scores come from my checker. **KernelBench's own grader has not been run on them yet.**
-- Speed is measured but not rewarded. Most correct kernels run at about 0.8x PyTorch's speed.
 - The trainer was busy only about 14% of the time. It mostly waited for kernels to be written and checked.
 
 ## Further work
