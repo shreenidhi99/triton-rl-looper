@@ -14,7 +14,7 @@ Training models to write GPU kernels is not a new idea. This is a small version 
 |---|---|---|
 | [KernelBench](https://arxiv.org/abs/2502.10517) | 250 test problems, with a prompt and a grader | The test problems and the prompt |
 | [KernelBook](https://huggingface.co/datasets/GPUMODE/KernelBook) | 18,162 PyTorch programs with Triton code | The practice problems. I don't use its Triton code |
-| [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | No part marks: they found that rewarding kernels that only compile backfires |
+| [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | They found that giving some reward to kernels that compile but give the wrong answer backfires. So a wrong answer earns nothing here |
 | [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair. Mine is much smaller and skips the worked examples |
 | [Dr. Kernel](https://arxiv.org/abs/2602.05885) | RL for fast CUDA kernels, over several turns | Background on rewarding speed, which I only measure |
 | [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged | More varied test inputs, built into the reward |
