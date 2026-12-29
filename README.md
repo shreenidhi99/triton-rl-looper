@@ -31,7 +31,69 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
 | **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
 
-I also removed **227 practice programs that were too close to a test problem**, so the test stays a fair one.
+I also removed **227 KernelBook programs that were the same as a test problem**, or the same single function with a different constant. Some close relatives are still there: see [Limits](#limits-and-next-step).
+
+## The data
+
+Both datasets are made of ordinary PyTorch programs. `Model` is the question. Qwen has to write `ModelNew`, which gives the same result using a Triton kernel.
+
+**A practice problem, from KernelBook** (class renamed to `Model`):
+
+```python
+class Model(nn.Module):
+    def __init__(self):
+        super(Model, self).__init__()
+
+    def forward(self, x):
+        return torch.exp(x)
+
+def get_inputs():
+    return [torch.rand([4, 4, 4, 4])]
+```
+
+**A test problem, from KernelBench** (`21_Sigmoid`, comments removed):
+
+```python
+class Model(nn.Module):
+    def __init__(self):
+        super(Model, self).__init__()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.sigmoid(x)
+
+batch_size = 4096
+dim = 393216
+
+def get_inputs():
+    x = torch.rand(batch_size, dim)
+    return [x]
+```
+
+**A correct answer from Qwen after training** (shortened; all of them are in [`results/after_test.jsonl`](results/after_test.jsonl)):
+
+```python
+@triton.jit
+def sigmoid_kernel(x_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
+    block_start = tl.program_id(0) * BLOCK_SIZE
+    offsets = block_start + tl.arange(0, BLOCK_SIZE)
+    mask = offsets < n_elements
+    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)
+    sigmoid_output = 1.0 / (1.0 + tl.exp(-x))
+    tl.store(out_ptr + offsets, sigmoid_output, mask=mask)
+
+class ModelNew(nn.Module):
+    def forward(self, x):
+        return triton_sigmoid(x)      # makes the output tensor and launches the kernel
+```
+
+**Do the datasets come with answers?**
+
+| | Sample kernel included? | Used here? |
+|---|---|---|
+| KernelBench | No. The PyTorch `Model` is the answer key: run it, and its numbers are the right ones | Yes, as the answer key |
+| KernelBook | Yes, each program comes with Triton code | No. Qwen never sees it |
+
+So Qwen learns only from whether its own kernels work, not from worked examples.
 
 ## Results
 
@@ -138,10 +200,11 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 
 - It is **one run**, on 20 of the simpler problems out of KernelBench's 250.
 - The scores come from my checker. **KernelBench's own grader has not been run on them yet.**
+- **Some practice problems are close relatives of test problems.** None is the same, but practice includes `silu(x) * 0.909`, and SiLU is another name for the test's Swish. ReLU, LeakyReLU, ELU, Softplus, HardTanh and Tanh have relatives like this too. Those seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and they went from 7 to 13 out of 16. So the skill does carry over, but that second group is small.
 - Speed is measured but not rewarded. Most correct kernels run at about 0.8x PyTorch's speed.
 - The trainer was busy only about 14% of the time. It mostly waited for kernels to be written and checked.
 
-**Next:** show the model worked examples of sums and averages first, then train again, so that RL has something to build on.
+**Next:** remove those relatives from practice, show the model worked examples of sums and averages first, then train again, so that RL has something to build on.
 
 ## Credits
 
