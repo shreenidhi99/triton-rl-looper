@@ -15,7 +15,7 @@ Training models to write GPU kernels is not a new idea. This is a small version 
 | [KernelBench](https://arxiv.org/abs/2502.10517) | 250 test problems, with a prompt and a grader | The test problems and the prompt |
 | [KernelBook](https://huggingface.co/datasets/GPUMODE/KernelBook) | 18,162 PyTorch programs with Triton code | The practice problems. I don't use its Triton code |
 | [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | They found that giving some reward to kernels that compile but give the wrong answer backfires. So a wrong answer earns nothing here |
-| [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair, but mine is much smaller and skips the worked examples. In their tests, rewarding only correctness beat rewarding only speed (70% against 65% correct on Level 1, with 10 tries), so I reward only correctness for now. Their best result rewarded both, separately |
+| [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair, but mine is much smaller and skips the worked examples. In their tests, rewarding only correctness beat rewarding only speed (70% against 65% correct on Level 1, with 10 tries), so I reward only correctness for now |
 | [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged, and tests with more varied inputs | None of its code. I noticed the same problem and fixed it in a similar way, by adding test numbers outside the range where simply copying the input would pass ([example](#example-why-the-test-numbers-matter)). They reported it first |
 | [Looper cookbook](https://github.com/goalyinc/looper-cookbook) | Ready-made recipes and training loops | The training loop, and the structure of its Health RL recipe |
 
@@ -26,7 +26,7 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 | Way to cheat | KernelBench's own tools | This recipe |
 |---|---|---|
 | **Return the input unchanged.** Test inputs are all between 0 and 1, where ReLU changes nothing | Would pass on ReLU, LeakyReLU, ELU and HardTanh (I tried it on smaller tensors) | Uses negative and larger numbers, so it fails |
-| **Let PyTorch do the work** | Searches the code for known names. It misses `x.clamp(min=0)` and `(x > 0) * x` | Watches PyTorch while the kernel runs, and stops it if it calculates anything |
+| **Let PyTorch do the work** | Only searches the code for known names, and doesn't check whether PyTorch really ran. So a model could be rewarded for `(x > 0) * x`, which is just ReLU done by PyTorch | Watches PyTorch while the kernel runs. If PyTorch does any of the maths, the kernel fails |
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
 | **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
 
