@@ -31,7 +31,7 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
 | **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
 
-I also removed **227 KernelBook programs that were the same as a test problem**, or the same single function with a different constant. Some close relatives are still there: see [Limits](#limits-and-next-step).
+I also removed **227 KernelBook programs that were the same as a test problem**, or the same single function with a different constant. Some close relatives are still there: see [Further work](#further-work).
 
 ## The data
 
@@ -196,15 +196,29 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 | `results/before_test.jsonl`, `after_test.jsonl` | All 160 test answers before and after, with the code and the verdict |
 | `results/` | The numbers behind the charts, and every training answer (`run1_train.jsonl.gz`) |
 
-## Limits and next step
+## Limits
 
 - It is **one run**, on 20 of the simpler problems out of KernelBench's 250.
 - The scores come from my checker. **KernelBench's own grader has not been run on them yet.**
-- **Some practice problems are close relatives of test problems.** None is the same, but practice includes `silu(x) * 0.909`, and SiLU is another name for the test's Swish. ReLU, LeakyReLU, ELU, Softplus, HardTanh and Tanh have relatives like this too. Those seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and they went from 7 to 13 out of 16. So the skill does carry over, but that second group is small.
 - Speed is measured but not rewarded. Most correct kernels run at about 0.8x PyTorch's speed.
 - The trainer was busy only about 14% of the time. It mostly waited for kernels to be written and checked.
 
-**Next:** remove those relatives from practice, show the model worked examples of sums and averages first, then train again, so that RL has something to build on.
+## Further work
+
+**Small mistakes the model still makes after training**
+
+| Mistake | Where | Possible fix |
+|---|---|---|
+| Calls `tl.tanh`, which Triton doesn't have | All 14 failed GELU and Tanh answers | Let the model test a draft and see the error before its final answer, as Looper's Code RL recipe does |
+| Remembers the formula wrong | 7 of 8 SELU answers | Give the formula in the prompt |
+| Runs, but gives the wrong numbers | 7 of 8 LogSoftmax answers | Worked examples of kernels that combine numbers |
+| Doesn't compile, or gets the indexing wrong | Most sum, mean, max and min answers | The same worked examples, then more RL |
+
+**Improvements to the recipe**
+
+- **Separate practice from the test more strictly.** No practice problem is the same as a test problem, but some are close: practice has `elu(x) + 1`, and the test has ELU. Swish, ReLU, LeakyReLU, Softplus, HardTanh and Tanh have relatives like this too. Together these seven went from 16 to 47 correct out of 56. Softsign and HardSigmoid never appear in practice, and still went from 7 to 13 out of 16, so the skill does carry over. That second group is small, though.
+- **Reward speed** once most kernels are correct. The setting is there (`--speed-weight`), but I haven't used it yet.
+- **Check more kernels at once,** so the trainer waits less.
 
 ## Credits
 
