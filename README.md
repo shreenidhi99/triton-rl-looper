@@ -28,7 +28,7 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 | **Return the input unchanged.** Test inputs are all between 0 and 1, where ReLU changes nothing | Would pass on ReLU, LeakyReLU, ELU and HardTanh (I tried it on smaller tensors) | Uses negative and larger numbers, so it fails |
 | **Let PyTorch do the work** | Only searches the code for known names, and doesn't check whether PyTorch really ran. So a model could be rewarded for `(x > 0) * x`, which is just ReLU done by PyTorch | Watches PyTorch while the kernel runs. If PyTorch does any of the maths, the kernel fails |
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
-| **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
+| **Remember an earlier answer** to look fast | Times every round on the same numbers | New random numbers in every timed run, and each timed answer is checked |
 
 I also removed **227 KernelBook programs that were the same as a test problem**, or the same single function with a different constant. Some close relatives are still there: see [Further work](#further-work).
 
