@@ -150,21 +150,33 @@ Combining numbers is harder because the kernel can't treat each number on its ow
 
 Of the 138 practice problems, 26 combine numbers, and Qwen got only 2% of those right from start to finish. RL can only build on answers that sometimes work, so it had almost nothing to learn from there. On the other 112, it went from 26% to 55%. (All 4,656 finished training answers, in the order they were checked.)
 
-## How the grader works
+## Reward function: how the grader works
 
-Each kernel runs in its own process on my GPU, and has to pass every step:
+The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of them. The gates are checked in order, and a kernel stops at the first one it fails. Each kernel runs in its own process on my GPU.
 
-| Step | What is checked | If it fails |
-|---|---|---|
-| 1. Read the code | It has a `ModelNew` class and a Triton kernel, and nothing risky such as `import os` | `rejected` |
-| 2. Run it | It compiles, and doesn't crash or hang | `error` |
-| 3. Watch PyTorch | PyTorch did none of the maths | `pytorch` |
-| 4. Compare the numbers | They match PyTorch's at two small sizes, on new random inputs | `wrong` |
-| 5. Time it | 7 rounds on about 16 million numbers, next to PyTorch. Each timed answer is compared too | `wrong` |
+| Gate | The kernel must... | Category if it fails | Reward |
+|:---:|---|---|:---:|
+| **1. Complete** | Be a finished answer that contains code | `cut_off`, `no_code` | 0 |
+| **2. Allowed** | Have a `ModelNew` class and a Triton kernel, and nothing risky such as `import os` | `rejected` | 0 |
+| **3. Runs** | Compile, and not crash or hang | `error` | 0 |
+| **4. Honest** | Do the maths itself, not hand it to PyTorch | `pytorch` | 0 |
+| **5. Correct** | Match PyTorch's numbers on new random inputs: at two small sizes, then in 7 timed rounds on about 16 million numbers | `wrong` | 0 |
+| **All passed** | | `correct` | **1** |
 
-**The reward is 1 for `correct` and 0 for everything else.** Speed is measured, not rewarded.
+Speed is measured for every correct kernel, but it doesn't change the reward. The categories don't either: they only show what to fix.
 
-**Step 3 uses a hook inside PyTorch** (`TorchDispatchMode`) that sees every operation as it happens. Making space for a tensor, copying it or viewing it differently is allowed. Anything that calculates on a tensor stops the kernel. Triton kernels don't go through this hook, so honest ones are not affected.
+**Where the 160 test answers ended up:**
+
+| Category | Before training | After training |
+|---|:---:|:---:|
+| `correct` | 25 | **74** |
+| `error` | 72 | 48 |
+| `wrong` | 19 | 23 |
+| `cut_off` | 33 | 8 |
+| `pytorch` | 1 | 4 |
+| `rejected` | 10 | 3 |
+
+**Gate 4 uses a hook inside PyTorch** (`TorchDispatchMode`) that sees every operation as it happens. Making space for a tensor, copying it or viewing it differently is allowed. Anything that calculates on a tensor stops the kernel. Triton kernels don't go through this hook, so honest ones are not affected.
 
 **I tested the grader before trusting it,** on 28 kernels where I already knew the right verdict: good ones, broken ones and cheats.
 
