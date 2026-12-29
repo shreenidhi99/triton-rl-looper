@@ -165,16 +165,17 @@ The reward is **binary**: 1 if a kernel passes every gate, 0 if it fails any of 
 
 Speed is measured for every correct kernel, but it doesn't change the reward. The categories don't either: they only show what to fix.
 
-**Where the 160 test answers ended up:**
+**What each category means, and where the 160 test answers ended up:**
 
-| Category | Before training | After training |
-|---|:---:|:---:|
-| `correct` | 25 | **74** |
-| `error` | 72 | 48 |
-| `wrong` | 19 | 23 |
-| `cut_off` | 33 | 8 |
-| `pytorch` | 1 | 4 |
-| `rejected` | 10 | 3 |
+| Category | Meaning | Before training | After training |
+|---|---|:---:|:---:|
+| `correct` | Passed every gate | 25 | **74** |
+| `cut_off` | Ran out of room: the answer hit the 8,192 token limit before it was finished | 33 | 8 |
+| `no_code` | Finished, but there is no code in the answer | 0 | 0 |
+| `rejected` | Broke a rule, such as having no `ModelNew` class or no Triton kernel | 10 | 3 |
+| `error` | Did not compile, crashed or took too long | 72 | 48 |
+| `pytorch` | PyTorch did the maths instead of the kernel | 1 | 4 |
+| `wrong` | Ran, but the numbers don't match PyTorch's | 19 | 23 |
 
 **Gate 4 uses a hook inside PyTorch** (`TorchDispatchMode`) that sees every operation as it happens. Making space for a tensor, copying it or viewing it differently is allowed. Anything that calculates on a tensor stops the kernel. Triton kernels don't go through this hook, so honest ones are not affected.
 
