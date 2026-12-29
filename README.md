@@ -15,8 +15,7 @@ Training models to write GPU kernels is not a new idea. This is a small version 
 | [KernelBench](https://arxiv.org/abs/2502.10517) | 250 test problems, with a prompt and a grader | The test problems and the prompt |
 | [KernelBook](https://huggingface.co/datasets/GPUMODE/KernelBook) | 18,162 PyTorch programs with Triton code | The practice problems. I don't use its Triton code |
 | [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | They found that giving some reward to kernels that compile but give the wrong answer backfires. So a wrong answer earns nothing here |
-| [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair. Mine is much smaller and skips the worked examples |
-| [Dr. Kernel](https://arxiv.org/abs/2602.05885) | RL for fast CUDA kernels, over several turns | They give a higher reward to faster kernels. I measure speed, but it doesn't change the reward yet |
+| [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair, but mine is much smaller and skips the worked examples. In their tests, rewarding only correctness beat rewarding only speed (70% against 65% correct on Level 1, with 10 tries), so I reward only correctness for now. Their best result rewarded both, separately |
 | [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged, and tests with more varied inputs | None of its code. I noticed the same problem and fixed it in a similar way, by adding test numbers outside the range where simply copying the input would pass ([example](#example-why-the-test-numbers-matter)). They reported it first |
 | [Looper cookbook](https://github.com/goalyinc/looper-cookbook) | Ready-made recipes and training loops | The training loop, and the structure of its Health RL recipe |
 
