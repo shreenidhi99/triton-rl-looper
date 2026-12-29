@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** On KernelBench's own grader, they went from 16.9% to 49.4%. Training took under two hours, and everything together, tests included, used about $13 of Looper credits. Nearly all of the gain is on simple functions such as ReLU and Sigmoid. Problems that combine numbers, such as sums and averages, are still unsolved.
+This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** The gain holds on KernelBench's own grader as well. Training took under two hours, and everything together, tests included, used about $13 of Looper credits. Nearly all of the gain is on simple functions such as ReLU and Sigmoid. Problems that combine numbers, such as sums and averages, are still unsolved.
 
 ![How the recipe works](images/how_it_works.png)
 
@@ -118,21 +118,11 @@ So Qwen learns only from whether its own kernels work, not from worked examples.
 | Crashed or did not compile | 72 | 48 |
 | Ran out of room before finishing | 33 | 8 |
 
-### The improvement also shows on KernelBench's own grader
+### The gain holds on KernelBench's own grader as well
 
 ![Correct kernels before and after training, by both graders](images/both_graders.png)
 
-| Grader | Before | After |
-|---|---|---|
-| **My grader** (stricter, used for training) | 25 of 160 (15.6%) | **74 of 160 (46.2%)** |
-| **KernelBench's own grader** | 27 of 160 (16.9%) | **79 of 160 (49.4%)** |
-
-**KernelBench's grader agreed with all 99 kernels that mine marked correct.** It also accepted 7 that mine rejected:
-
-- **5 give wrong numbers for negative inputs,** which KernelBench never tests. One of them, an ELU kernel from before training, simply returns its input unchanged.
-- **2 let PyTorch do the final sum.**
-
-So the other numbers in this README use my grader, the stricter one. To fit on a 24 GB GPU, this check used a quarter of each input's rows. It was run with [`results/kb_check.py`](results/kb_check.py), and every verdict is in [`results/kb_results.json`](results/kb_results.json).
+KernelBench's grader agreed with all 99 kernels that mine marked correct. It also accepted 7 that mine rejected, for wrong numbers on negative inputs or for letting PyTorch do the work. So the other numbers in this README use mine, the stricter one. ([Script](results/kb_check.py) and [every verdict](results/kb_results.json))
 
 ### Problem by problem
 
