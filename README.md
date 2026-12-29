@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** Training took under two hours, and everything together, tests included, used about $13 of Looper credits. Nearly all of the gain is on simple functions such as ReLU and Sigmoid. Problems that combine numbers, such as sums and averages, are still unsolved.
+This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** KernelBench's own grader agreed with every kernel counted as correct. Training took under two hours, and everything together, tests included, used about $13 of Looper credits. Nearly all of the gain is on simple functions such as ReLU and Sigmoid. Problems that combine numbers, such as sums and averages, are still unsolved.
 
 ![How the recipe works](images/how_it_works.png)
 
@@ -25,8 +25,8 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 
 | Way to cheat | KernelBench's own tools | This recipe |
 |---|---|---|
-| **Return the input unchanged.** Test inputs are all between 0 and 1, where ReLU changes nothing | Would pass on ReLU, LeakyReLU, ELU and HardTanh (I tried it on smaller tensors) | Uses negative and larger numbers, so it fails |
-| **Let PyTorch do the work** | Only searches the code for known names, and doesn't check whether PyTorch really ran. So a model could be rewarded for `(x > 0) * x`, which is just ReLU done by PyTorch | Watches PyTorch while the kernel runs. If PyTorch does any of the maths, the kernel fails |
+| **Return the input unchanged.** Test inputs are all between 0 and 1, where ReLU changes nothing | Accepts it: I ran a fake ReLU through the grader, and it passed | Uses negative and larger numbers, so it fails |
+| **Let PyTorch do the work** | Only searches the code for known names, and doesn't check whether PyTorch really ran. So a model could be rewarded for `(x > 0) * x`, which is just ReLU done by PyTorch. I ran that through the grader too, and it passed | Watches PyTorch while the kernel runs. If PyTorch does any of the maths, the kernel fails |
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
 | **Remember an earlier answer** to look fast | Times every round on the same numbers | New random numbers in every timed run, and each timed answer is checked |
 
@@ -108,15 +108,23 @@ So Qwen learns only from whether its own kernels work, not from worked examples.
 
 ## Results
 
-20 simple problems from KernelBench Level 1, 8 tries each, scored by the checker in this repo:
+20 simple problems from KernelBench Level 1, 8 tries each, scored by the grader in this repo:
 
 | | Before | After |
 |---|---|---|
 | **Correct kernels** | 25 of 160 (15.6%) | **74 of 160 (46.2%)** |
+| Correct according to KernelBench's own grader | 27 of 160 (16.9%) | 79 of 160 (49.4%) |
 | Problems solved at least once | 10 of 20 | 11 of 20 |
 | Correct and at least as fast as PyTorch | 4.4% | 9.4% |
 | Crashed or did not compile | 72 | 48 |
 | Ran out of room before finishing | 33 | 8 |
+
+**KernelBench's own grader confirms the result.** It agreed with all 99 kernels that my grader marked correct (25 before training and 74 after). It also accepted 7 that mine rejected:
+
+- 5 give wrong numbers once the inputs go outside 0 to 1, such as SELU with the wrong formula.
+- 2 let PyTorch do the final sum.
+
+So my grader is the stricter of the two, and I use its lower scores in this README. To fit on a 24 GB GPU, the inputs for this check were cut to a quarter of their rows. The script is [`results/kb_check.py`](results/kb_check.py).
 
 ![Correct kernels per test problem, before and after training](images/before_after.png)
 
@@ -241,12 +249,13 @@ python recipe/grade.py after_test.jsonl                         # KernelBench's 
 | `recipe/recheck.py` | Marks saved answers again, without using Looper |
 | `recipe/test_checker.py` | 28 kernels with known verdicts |
 | `results/before_test.jsonl`, `after_test.jsonl` | All 160 test answers before and after, with the code and the verdict |
+| `results/kb_check.py` | Marks those answers with KernelBench's own grader, in one file |
 | `results/` | The numbers behind the charts, and every training answer (`run1_train.jsonl.gz`) |
 
 ## Limits
 
 - It is **one run**, on 20 of the simpler problems out of KernelBench's 250.
-- The scores come from my checker. **KernelBench's own grader has not been run on them yet.**
+- The check with KernelBench's own grader used a quarter of its full input size.
 - The trainer was busy only about 14% of the time. It mostly waited for kernels to be written and checked.
 
 ## Further work
