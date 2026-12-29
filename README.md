@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** Training took under two hours, and everything together, tests included, used about $13 of Looper credits. The gain is in reliability on simple functions. Problems that combine numbers, such as sums and averages, are still unsolved.
+This recipe uses reinforcement learning on [Goaly's Looper](https://looper.goaly.ai) to teach **Qwen3.5-9B** to rewrite PyTorch functions as [Triton](https://github.com/triton-lang/triton) GPU kernels. It practises on 138 problems from KernelBook and is tested on 20 KernelBench problems it never practised on. There is no judge model: every kernel is run on a GPU, and it earns 1 if its numbers match PyTorch's and 0 if not. **After 40 training steps, correct kernels went from 15.6% to 46.2%.** Training took under two hours, and everything together, tests included, used about $13 of Looper credits. Nearly all of the gain is on simple functions such as ReLU and Sigmoid. Problems that combine numbers, such as sums and averages, are still unsolved.
 
 ![How the recipe works](images/how_it_works.png)
 
@@ -109,13 +109,35 @@ So Qwen learns only from whether its own kernels work, not from worked examples.
 
 ![Correct kernels per test problem, before and after training](images/before_after.png)
 
-**What it learned:** to be reliable. It now nearly always solves functions like ReLU, Sigmoid and Swish, which treat each number on its own.
+### Where the gain is
 
-**What it did not learn:** new kinds of problems. It still gets 0 of 8 on anything that combines numbers, such as sums, averages and softmax, and on GELU and SELU.
+| Problems | Before | After |
+|---|---|---|
+| **Simple functions:** ReLU, LeakyReLU, ELU, Sigmoid, Swish, Softplus, Softsign, HardTanh, HardSigmoid | 24 of 72 | 66 of 72 |
+| **Matrix times a number** | 0 of 8 | 6 of 8 |
+
+These all treat **one number at a time**: load a number, calculate, store the result. Every one of them follows the same kernel pattern, and only the formula changes.
+
+- **The gain is mostly reliability.** Before training, Qwen could already solve nine of these ten sometimes. Now it gets five of them right every time.
+- **It finishes its answers.** Only 8 answers ran out of room, down from 33.
+- **It makes fewer basic mistakes.** 48 answers crashed or did not compile, down from 72.
+- **Matrix times a number is the only problem that is newly solved.**
+
+### Where the gain is not
+
+| Problems | Before | After | What goes wrong |
+|---|---|---|---|
+| **Combining numbers:** sum, mean, max, min, Softmax, LogSoftmax, MSELoss | 0 of 56 | 0 of 56 | Wrong indexing, code that doesn't compile, or wrong numbers |
+| **Tanh and GELU** | 1 of 16 | 2 of 16 | It calls `tl.tanh`, which Triton doesn't have |
+| **SELU** | 0 of 8 | 0 of 8 | It remembers the formula wrong |
+
+Combining numbers is harder because the kernel can't treat each number on its own. To add up a column, it has to work out which numbers belong together and collect them all.
+
+**Training could not fix this, and the training answers show why:**
 
 ![Correct kernels during training, by kind of practice problem](images/training.png)
 
-**The training answers show why.** Of the 138 practice problems, 26 combine numbers, and Qwen got only 2% of those right from start to finish. RL can only build on answers that sometimes work, so it had almost nothing to learn from there. On the other 112, it went from 26% to 55%. (All 4,656 finished training answers, in the order they were checked.)
+Of the 138 practice problems, 26 combine numbers, and Qwen got only 2% of those right from start to finish. RL can only build on answers that sometimes work, so it had almost nothing to learn from there. On the other 112, it went from 26% to 55%. (All 4,656 finished training answers, in the order they were checked.)
 
 ## How the grader works
 
