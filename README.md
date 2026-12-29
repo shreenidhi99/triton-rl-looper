@@ -17,7 +17,7 @@ Training models to write GPU kernels is not a new idea. This is a small version 
 | [Kevin](https://arxiv.org/abs/2507.11948) | RL for CUDA kernels, over several turns | They found that giving some reward to kernels that compile but give the wrong answer backfires. So a wrong answer earns nothing here |
 | [TritonRL](https://arxiv.org/abs/2510.17891) | Worked examples first, then RL, for Triton | The same KernelBook and KernelBench pair. Mine is much smaller and skips the worked examples |
 | [Dr. Kernel](https://arxiv.org/abs/2602.05885) | RL for fast CUDA kernels, over several turns | Background on rewarding speed, which I only measure |
-| [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged, and tests with more varied inputs | None of its code. I ran into the same weakness and fixed it in a similar way, but they reported it first |
+| [KernelBench-Verified](https://arxiv.org/abs/2607.16241) | Caught models returning the input unchanged, and tests with more varied inputs | None of its code. I noticed the same problem and fixed it in a similar way, by adding test numbers outside the range where simply copying the input would pass ([example](#example-why-the-test-numbers-matter)). They reported it first |
 | [Looper cookbook](https://github.com/goalyinc/looper-cookbook) | Ready-made recipes and training loops | The training loop, and the structure of its Health RL recipe |
 
 ### What is improved: the grading
@@ -30,6 +30,18 @@ Training rewards whatever the grader lets through, so it has to be harder to foo
 | **Let PyTorch do the work** | Searches the code for known names. It misses `x.clamp(min=0)` and `(x > 0) * x` | Watches PyTorch while the kernel runs, and stops it if it calculates anything |
 | **Hide in the allowed error.** Softmax over 393,216 numbers gives values so small that all zeros can pass | Fixed allowed error | The allowed error shrinks with the answer |
 | **Remember an earlier answer** to look fast | Not something I tested | New random numbers in every timed run |
+
+#### Example: why the test numbers matter
+
+ReLU keeps positive numbers and turns negative ones into 0. KernelBench only tests it with numbers between 0 and 1, so a fake kernel that just returns its input gets everything right:
+
+| Input | Correct ReLU | Fake kernel: returns the input | |
+|---|---|---|---|
+| 0.3 | 0.3 | 0.3 | passes |
+| 0.8 | 0.8 | 0.8 | passes |
+| **-2.1** (added here) | **0** | **-2.1** | **caught** |
+
+So I added numbers outside that range, both negative and larger than 1. In training this matters even more: if copying the input earned a reward, the model could learn to do that instead of writing real kernels.
 
 I also removed **227 KernelBook programs that were the same as a test problem**, or the same single function with a different constant. Some close relatives are still there: see [Further work](#further-work).
 
